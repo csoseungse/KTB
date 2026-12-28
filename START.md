@@ -1,4 +1,14 @@
 # KTB 로컬 실행
+
+상단의 한국어 / English 메뉴로 화면 언어를 바꾼다. 언어 설정은 이 브라우저에 저장된다. 음성 입력 언어는 별도로 변경할 수 있다. 직접 입력한 자료는 원문으로 유지된다.
+
+## English quick start
+
+Run start.cmd and open http://127.0.0.1:8000. Select English in the header. Choose a service, review the requirements, then select Start a request. My requests lists saved work. Changing the interface language keeps your entries in their original language.
+
+Dictation defaults to the interface language. Choose Korean or US English separately in the dictation menu. Allow microphone access and review the transcript before saving. If your browser lacks local recognition, run the two PowerShell commands in the speech section below to install the optional multilingual model, then restart the server.
+
+## 실행 방법
 Python 3.12 + FastAPI에서 검증했다. 처음 설치할 때는 setup.md의 환경 준비 단계를 먼저 진행한다. 이후 start.cmd를 실행하거나 프로젝트 루트에서 아래 명령을 입력한다.
 
 ~~~powershell

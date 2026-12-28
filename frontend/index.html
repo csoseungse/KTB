@@ -1,15 +1,29 @@
 <!doctype html>
-<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KTB · 거래처 조사</title><link rel="stylesheet" href="/style.css">
-<header><b>KTB</b>　Korea Trade Bridge</header>
-<main><h1>거래처 조사</h1>
-<label>음성 입력 언어
-  <select id="speech-language">
-    <option value="ko-KR">한국어</option>
-    <option value="en-US">English (US)</option>
-  </select>
-</label>
-<details open id="new"><summary>새 의뢰 등록</summary>
-<form data-path="/requests"><input name="product" placeholder="품목" required><input name="country" placeholder="대상국" required><input name="criteria" placeholder="선정 기준" required><button>의뢰 등록</button></form></details>
-<p role="status"></p><section id="workspace"></section></main>
-<script type="module" src="/app.js"></script></html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KTB · 코리아 트레이드 브릿지</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><a href="/"><b>KTB</b>　Korea Trade Bridge</a><a href="/research.html">의뢰 관리 ↗</a></header>
+<main id="landing">
+<section id="home">
+<section class="hero">
+<small>코리아 트레이드 브릿지</small>
+<h1>한국과 세계를 잇는<br>무역 파트너 찾기</h1>
+<p>KTB는 거래 조건에 맞는 국내외 기업을 조사하고, 출처와 함께 후보를 비교해 드립니다. 양측이 동의하면 담당자를 연결합니다.</p>
+<svg viewBox="0 0 300 240" fill="none" stroke="#75dfcc" aria-hidden="true">
+<g transform="rotate(-18 150 120)" opacity=".52"><circle cx="150" cy="120" r="101"/>
+<ellipse cx="150" cy="120" rx="48" ry="101"/><ellipse cx="150" cy="120" rx="84" ry="101"/>
+<path d="M49 120H251M150 19V221M63 68Q150 100 237 68M63 172Q150 140 237 172"/></g>
+<path d="M37 166Q167 -15 259 72M37 166Q170 224 259 72" stroke-width="2" stroke-dasharray="5 5"/>
+<g fill="#bafbe1"><circle cx="37" cy="166" r="6"/><circle cx="259" cy="72" r="6"/><circle cx="144" cy="65" r="4"/></g>
+</svg></section>
+<h2>어떤 서비스를 찾으세요?</h2>
+<nav id="services" aria-label="서비스 선택"></nav>
+</section>
+<section id="detail" hidden></section>
+</main>
+<script type="module" src="/home.js"></script>
+</body></html>

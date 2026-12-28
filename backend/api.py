@@ -14,6 +14,7 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 
 
 class Inquiry(BaseModel):
+    service: Literal["supplier", "buyer", "manufacturer", "importer", "forwarder"] | None = None
     product: Text
     country: Text
     criteria: Text
@@ -97,8 +98,8 @@ def inquiries(db: DB):
 
 @router.post("/requests", status_code=201)
 def create_inquiry(body: Inquiry, db: DB):
-    result = db.execute("INSERT INTO requests(product,country,criteria) VALUES(?,?,?)",
-                        (body.product, body.country, body.criteria))
+    result = db.execute("INSERT INTO requests(product,country,criteria,service) VALUES(?,?,?,?)",
+                        (body.product, body.country, body.criteria, body.service))
     return {"id": result.lastrowid}
 
 

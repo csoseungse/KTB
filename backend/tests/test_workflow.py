@@ -50,6 +50,15 @@ class Workflow(unittest.TestCase):
             stt.assert_called_with(audio, "en")
             self.assertEqual(c.post(path+"?language=xx", headers=headers, content=audio).status_code, 422)
 
+    def test_services(self):
+        for page in ["/", "/home.js", "/services.js", "/research.html"]:
+            self.assertEqual(self.client.get(page).status_code, 200)
+        for service in ["supplier", "buyer", "manufacturer", "importer", "forwarder"]:
+            body = dict(service=service, product="test", country="KR", criteria="test")
+            key = self.client.post("/api/requests", json=body).json()["id"]
+            self.assertEqual(self.client.get(f"/api/requests/{key}").json()["service"], service)
+        self.assertIsNone(self.client.get("/api/requests/1").json()["service"])
+
     def test_registration(self):
         c = self.client
         res = c.post("/api/requests", json=dict(product="tea", country="KR", criteria="price"))

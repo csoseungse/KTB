@@ -1,0 +1,22 @@
+export const english={
+  supplier:{title:'Korean suppliers',goal:'Find overseas buyers',
+    intro:'Find importers and distributors for Korean products in your target market.',
+    fields:['Export product','Target country','Preferred sales channel'],
+    example:'Example · Skincare / Japan / Experience supplying local drugstores'},
+  buyer:{title:'Korean buyers',goal:'Find overseas suppliers',
+    intro:'Compare international manufacturers and suppliers for products you want to import into Korea.',
+    fields:['Product to import','Country of origin','Order requirements'],
+    example:'Example · Food packaging / Vietnam / Orders of 1,000 units'},
+  manufacturer:{title:'Overseas manufacturers',goal:'Find Korean distributors',
+    intro:'Find Korean importers and brands that work with your product category.',
+    fields:['Product','Country of manufacture','Partnership terms'],
+    example:'Example · Kitchenware / Thailand / Private-label manufacturing'},
+  importer:{title:'Overseas buyers',goal:'Find Korean manufacturers',
+    intro:'Compare Korean manufacturers and exporters for your market.',
+    fields:['Product to buy','Destination country','Supply requirements'],
+    example:'Example · Beverages / USA / English labels and export experience'},
+  forwarder:{title:'Korean freight forwarders',goal:'Find a freight partner',
+    intro:'Find a Korean forwarder for your route and cargo. Introductions require both parties’ consent. Booking and customs clearance are outside the service.',
+    fields:['Cargo type','Origin → destination','Volume and transport mode'],
+    example:'Example · Auto parts / Busan → Hamburg / One 20-foot container by sea'}
+}
