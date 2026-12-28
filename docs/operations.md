@@ -38,6 +38,17 @@ KTB_ADMIN_EMAIL=operations@example.org
 
 복구하려면 서버를 종료하고 기존 DB를 별도 보존한 뒤 원하는 백업 사본을 backend/data/ktb.sqlite3로 복사한다. 재시작 후 다시 로그인하고 의뢰 및 보고서를 확인한다. 메일 발송 기록은 복원되지 않는다.
 
+## 5. Google 지도
+
+관리자는 후보 등록 시 회사 주소를 입력하거나 기존 후보의 위치 편집에서 주소를 저장한다. 조사 완료 건은 조사 중으로 변경한 뒤 수정하고 다시 공개한다. 이전에 발행한 보고서에 지도 링크를 넣으려면 조사 완료를 다시 저장한다.
+
+- Google 지도 버튼으로 회사명과 주소를 검색한다. 길찾기는 주소가 있을 때만 나타난다. 같은 이름의 다른 업체가 검색될 수 있으므로 공식 주소와 대조한다.
+- 비교 화면에 지도를 넣으려면 PC의 Google 지도에서 실제 장소를 선택하고 공유 → 지도 퍼가기 → HTML 복사를 사용한다. 위치 편집에 붙여넣고 저장한다. 일반 공유 링크는 사용할 수 없다.
+- 모든 후보에 자동 검색 지도를 사용하려면 Maps Embed API 전용 키를 .env의 GOOGLE_MAPS_EMBED_KEY에 넣고 서버를 재시작한다. 키는 브라우저에서 보이므로 해당 API와 허용 웹사이트로 제한한다. 직접 등록한 퍼가기 지도가 우선이다.
+- 지도 열기 또는 검색·길찾기를 선택할 때 Google에 연결된다. 공개 가능한 회사 주소만 입력한다.
+
 ## English
+
+Use Edit location to save a company address and optionally paste the HTML from Google Maps → Share → Embed a map. Directions require an address. A dedicated GOOGLE_MAPS_EMBED_KEY enables search maps for candidates without a saved embed. Restrict the browser key to the Maps Embed API and the site. Verify the actual location before relying on search results.
 
 Administrators can select **Find partners with AI** after checking that the query contains no private data. Verify cited sources and save an assessment for each AI candidate. Set the request to Completed to publish both report layouts. Use the browser print dialog to save a PDF. Email is off by default. Set the SMTP variables above and enable KTB_MAIL_ENABLED only when ready. Operations shows the last worker, backup, AI and mail results. Daily backups run while the server is on and retain 14 snapshots without active sessions or mail jobs.

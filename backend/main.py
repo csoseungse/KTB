@@ -50,7 +50,9 @@ def create_app(path=DEFAULT_DB):
                 return JSONResponse({"error": "요청이 너무 큽니다."}, 413)
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
-        response.headers["Content-Security-Policy"] = "default-src 'self'; base-uri 'none'; frame-ancestors 'none'"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; frame-src https://www.google.com/maps/embed "
+            "https://www.google.com/maps/embed/; base-uri 'none'; frame-ancestors 'none'")
         return response
 
     @app.exception_handler(HTTPException)

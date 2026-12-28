@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import HTMLResponse
 from .services import discovery, operations, reports
+from .services.maps import Location, map_links
 from pydantic import BaseModel, HttpUrl, StringConstraints, field_validator
 
 from .repositories.db import connection
@@ -40,7 +41,7 @@ def web_url(value):
     return url
 
 
-class Candidate(BaseModel):
+class Candidate(Location):
     name: Text
     domain: Text
 
@@ -177,11 +178,19 @@ def create_candidate(key: int, body: Candidate, db: DB, user: User):
     if record["stage"]=="ready":
         raise HTTPException(409, "수정 전 조사 중으로 변경하세요.")
     result = db.execute(
-        "INSERT INTO candidates(request_id,name,domain) VALUES(?,?,?) "
-        "ON CONFLICT(request_id,domain) DO NOTHING", (key, body.name, body.domain))
+        "INSERT INTO candidates(request_id,name,domain,address,map_embed) VALUES(?,?,?,?,?) "
+        "ON CONFLICT(request_id,domain) DO NOTHING", (key, body.name, body.domain, body.address, body.map_embed))
     if not result.rowcount:
         raise HTTPException(409, "이미 등록된 도메인입니다.")
     return {"id": result.lastrowid}
+
+
+@router.put("/candidates/{key}/location")
+def update_location(key: int, body: Location, db: DB, user: User):
+    admin_candidate(db,key,user,edit=True)
+    db.execute("UPDATE candidates SET address=?,map_embed=? WHERE id=?",
+               (body.address,body.map_embed,key))
+    return {"ok": True}
 
 
 @router.get("/requests/{key}/comparison")
@@ -194,6 +203,7 @@ def comparison(key: int, db: DB, user: User):
     result = []
     for row in rows:
         item = dict(row)
+        item["maps"] = map_links(item)
         if item["analysis"]:
             item["analysis"]=json.loads(item["analysis"])
         item["evidence"] = [dict(r) for r in db.execute(

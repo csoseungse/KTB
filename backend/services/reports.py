@@ -1,4 +1,5 @@
 from html import escape
+from .maps import map_links
 
 
 def report(record, rows, language):
@@ -13,6 +14,12 @@ def report(record, rows, language):
         translated = {"추천":"Recommended","보류":"On hold","제외":"Excluded","미평가":"Not assessed"}
         lines = [f'<h2>{e(c["name"])} · {e(c["domain"])}</h2>',
                  f'<p>{e(t(verdict,translated.get(verdict,verdict)))} — {e(c["reason"])}</p>']
+        maps = map_links(c)
+        lines.append(f'<p>{e(c.get("address"))} <a href="{e(maps["search"])}" target="_blank" '
+                     f'rel="noreferrer">{t("Google 지도에서 검색","Search Google Maps")}</a></p>')
+        if maps["directions"]:
+            lines.append(f'<a href="{e(maps["directions"])}" target="_blank" '
+                         f'rel="noreferrer">{t("길찾기","Directions")}</a>')
         if c["analysis"]:
             for label,key in [(t("적합성","Fit"),"fit"),(t("확인 필요","Risk"),"risk"),
                               (t("후속 질문","Follow-up"),"question")]:

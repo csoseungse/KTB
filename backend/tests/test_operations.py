@@ -87,6 +87,35 @@ class Operations(unittest.TestCase):
         self.assertEqual(self.customer.get(report).status_code,404)
         self.assertEqual(self.admin.get("/api/operations").json()["pending"],1)
 
+    def test_maps(self):
+        path="/api/requests/1"
+        data={"name":"A & B","domain":"ab.example"}
+        cid=self.admin.post(path+"/candidates",json=data).json()["id"]
+        endpoint=f"/api/candidates/{cid}/location"
+        def maps():
+            return self.admin.get(path+"/comparison").json()[0]["maps"]
+        with patch.dict(os.environ,GOOGLE_MAPS_EMBED_KEY=""):
+            self.assertIn("A+%26+B",maps()["search"])
+            self.assertFalse(maps()["directions"])
+            self.assertFalse(maps()["embed"])
+        address={"address":"서울 강남구 1 & 2"}
+        self.assertEqual(self.other.put(endpoint,json=address).status_code,404)
+        self.assertEqual(self.customer.put(endpoint,json=address).status_code,403)
+        self.assertEqual(self.admin.put(endpoint,json=address).status_code,200)
+        with patch.dict(os.environ,GOOGLE_MAPS_EMBED_KEY="embed-test"):
+            self.assertIn("/maps/embed/v1/search?key=embed-test",maps()["embed"])
+            self.assertIn("destination=%EC",maps()["directions"])
+        self.assertEqual(self.admin.put(endpoint,json={"map_embed":"https://example.org/maps/embed?pb=!x"}).status_code,422)
+        embed="https://www.google.com/maps/embed?pb=!test"
+        self.assertEqual(self.admin.put(endpoint,json=dict(address,map_embed=embed)).status_code,200)
+        self.assertEqual(maps()["embed"],embed)
+        self.assertEqual(self.admin.put(path+"/stage",json={"stage":"ready"}).status_code,200)
+        self.assertEqual(self.admin.put(endpoint,json=address).status_code,409)
+        html=self.customer.get(path+"/report?language=en").text
+        self.assertIn("https://www.google.com/maps/dir/",html)
+        self.assertNotIn("pb=!test",html)
+        self.assertEqual(self.other.get(path+"/comparison").status_code,404)
+
     def test_backup_and_notifications(self):
         self.assertEqual(self.other.get("/api/operations").status_code,403)
         smtp=self.smtp.return_value.__enter__.return_value

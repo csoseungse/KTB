@@ -1,0 +1,3 @@
+ALTER TABLE candidates ADD COLUMN address TEXT NOT NULL DEFAULT '';
+ALTER TABLE candidates ADD COLUMN map_embed TEXT NOT NULL DEFAULT '';
+PRAGMA user_version=5;

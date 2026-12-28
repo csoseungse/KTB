@@ -33,10 +33,50 @@ async function request(path,body,method='POST'){
   if(!response.ok)throw Error(data.error)
   return data
 }
+function mapPanel(c,path){
+  const maps=c.maps
+  return `<section class="map-panel">
+    <p>${esc(c.address)||t('주소 미등록 · 회사명으로 검색합니다.','No address yet. Search by company name.')}</p>
+    <nav>
+      ${maps.embed?`<button type="button" data-map="${c.id}" aria-expanded="false">${t('지도 보기','Show map')}</button>`:''}
+      <a href="${esc(maps.search)}" target="_blank" rel="noreferrer">${t('Google 지도','Google Maps')} ↗</a>
+      ${maps.directions?`<a href="${esc(maps.directions)}" target="_blank" rel="noreferrer">${t('길찾기','Directions')} ↗</a>`:''}
+    </nav>
+    ${admin?`<details><summary>${t('위치 편집','Edit location')}</summary>
+      <form data-path="${path}/location" data-method="PUT">
+        <input name="address" maxlength="400" placeholder="${t('회사 주소','Company address')}" value="${esc(c.address)}">
+        <input name="map_embed" placeholder="${t('지도 퍼가기 HTML 또는 주소 (선택)','Embed HTML or URL (optional)')}" value="${esc(c.map_embed)}">
+        <small>${t('Google 지도에서 공유 → 지도 퍼가기 → HTML 복사','In Google Maps, choose Share → Embed a map → Copy HTML.')}</small>
+        <button>${t('위치 저장','Save location')}</button>
+      </form></details>`:''}
+  </section>`
+}
+
+function bindMaps(rows){
+  for(const button of root.querySelectorAll('[data-map]')){
+    const company=rows.find(c=>c.id===Number(button.dataset.map))
+    const panel=button.closest('section')
+    button.onclick=()=>{
+      const frame=panel.querySelector('iframe')
+      if(frame)frame.remove()
+      else{
+        const map=document.createElement('iframe')
+        map.title=company.name+t(' 위치',' location')
+        map.referrerPolicy='strict-origin-when-cross-origin'
+        map.allowFullscreen=true
+        map.src=company.maps.embed
+        panel.querySelector('nav').after(map)
+      }
+      button.setAttribute('aria-expanded',String(!frame))
+      button.textContent=frame?t('지도 보기','Show map'):t('지도 닫기','Hide map')
+    }
+  }
+}
 function card(c){
   const path='/candidates/'+c.id
   const intro=c.introduction
   return `<article><small>${esc(c.domain)}</small><h2>${esc(c.name)}</h2>
+  ${mapPanel(c,path)}
   <strong>${esc(label(c.verdict||'미평가'))}</strong> ${esc(c.reason||'')}
   ${c.analysis?`<section class="analysis">
   <strong>AI · ${c.analysis.priority?t('우선 검토','Shortlist for review'):t('추가 확인','Further checks needed')}</strong>
@@ -130,7 +170,7 @@ function draw(list,current,rows,path,preserve=false){
     <p>${services.find(s=>s.id===current.service)?.title||t('기존 의뢰','Legacy request')} · ${t('선정 기준','Criteria')}　${esc(current.criteria)}</p>
     <p>${esc(current.product)} / ${esc(current.country)} · ${stage} ${admin?' · '+esc(current.customer||t('기존 의뢰','Legacy request')):''}</p>
     <form data-path="${path}/stage" data-method="PUT"><select name="stage" aria-label="${t('진행 상태','Progress')}">${Object.entries(stages).map(([value,title])=>`<option value="${value}" ${current.stage===value?'selected':''}>${title}</option>`).join('')}</select><button>${t('상태 저장','Save status')}</button></form>
-    <form data-path="${path}/candidates"><input name="name" placeholder="후보 회사명" required><input name="domain" placeholder="회사 도메인" required><button>후보 추가</button></form>
+    <form data-path="${path}/candidates"><input name="name" placeholder="후보 회사명" required><input name="domain" placeholder="회사 도메인" required><input name="address" maxlength="400" placeholder="${t('회사 주소 (선택)','Company address (optional)')}"><button>후보 추가</button></form>
     <h2>${t('후보 비교','Compare candidates')} · ${rows.length}</h2><div>${rows.map(card).join('')||t('비교할 후보를 추가하세요.','Add a candidate to start comparing.')}</div>`
     if(current.stage==='ready'){
       const link=document.createElement('a')
@@ -140,7 +180,7 @@ function draw(list,current,rows,path,preserve=false){
       link.rel='noopener'
       link.className='report-link'
       root.querySelector('h2').before(link)
-      root.querySelectorAll('form[data-path$="/candidates"],form[data-path$="/assessment"],form[data-path$="/evidence"]').forEach(f=>(f.closest('details')||f).remove())
+      root.querySelectorAll('form[data-path$="/candidates"],form[data-path$="/assessment"],form[data-path$="/evidence"],form[data-path$="/location"]').forEach(f=>(f.closest('details')||f).remove())
     }else if(admin){
       const search=document.createElement('button')
       search.type='button'
@@ -170,6 +210,7 @@ function draw(list,current,rows,path,preserve=false){
       root.querySelector('h2').before(print)
     }
     localizeForm(root)
+    bindMaps(rows)
     attachSpeech(root)
     if(preserve){
       root.querySelectorAll('input,select').forEach((el,i)=>{el[el.type==='checkbox'?'checked':'value']=values[i]})
@@ -184,6 +225,10 @@ document.onsubmit=async e=>{
   submit.disabled=true
   try{
     const body=Object.fromEntries(new FormData(f))
+    if(body.map_embed){
+      const match=body.map_embed.match(/<iframe\b[^>]*?\ssrc\s*=\s*["']([^"']+)["']/i)
+      if(match)body.map_embed=match[1]
+    }
     if(f.dataset.path==='/requests')body.service=service.id
     const result=await request(f.dataset.path,body,f.dataset.method)
     f.reset()
