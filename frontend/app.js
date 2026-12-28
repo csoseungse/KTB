@@ -26,6 +26,8 @@ function card(c){
   <select name="party" required aria-label="당사자"><option value="">당사자 선택</option><option value="client">의뢰인</option><option value="candidate">후보사</option></select>
   <select name="status" required aria-label="동의 상태"><option value="">상태 선택</option><option value="approved">동의</option><option value="revoked">철회</option></select><button>기록 추가</button></form></details></article>`
 }
+import {attachSpeech} from './speech.js'
+attachSpeech(document)
 async function render(id){
   status.textContent='불러오는 중…'
   root.inert=true
@@ -41,6 +43,7 @@ async function render(id){
     <p>선정 기준　${esc(current.criteria)}</p>
     <form data-path="${path}/candidates"><input name="name" placeholder="후보 회사명" required><input name="domain" placeholder="회사 도메인" required><button>후보 추가</button></form>
     <h2>후보 비교 · ${rows.length}</h2><div>${rows.map(card).join('')||'비교할 후보를 추가하세요.'}</div>`
+    attachSpeech(root)
     root.querySelector('#pick').onchange=e=>render(e.target.value)
     status.textContent=''
   }catch(e){status.textContent=e.message+' · 새로고침 후 다시 시도하세요.'}

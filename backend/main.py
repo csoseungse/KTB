@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from typing import Literal
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
@@ -8,6 +9,8 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
 from .api import router
+from .services import speech
+from fastapi.concurrency import run_in_threadpool
 from .repositories.db import DEFAULT_DB, ROOT, initialize
 
 load_dotenv(ROOT / ".env", encoding="utf-8-sig")
@@ -30,9 +33,11 @@ def create_app(path=DEFAULT_DB):
                 "origin", "http://" + host) != "http://" + host:
             return JSONResponse({"error": "접근 제한"}, 403)
         if request.method in {"POST", "PUT"}:
-            if request.headers.get("content-type", "").split(";")[0] != "application/json":
-                return JSONResponse({"error": "JSON 필요"}, 415)
-            if len(await request.body()) > 32768:
+            audio = request.url.path == "/api/speech"
+            expected = "audio/webm" if audio else "application/json"
+            if request.headers.get("content-type", "").split(";")[0] != expected:
+                return JSONResponse({"error": expected + " 필요"}, 415)
+            if not audio and len(await request.body()) > 32768:
                 return JSONResponse({"error": "요청이 너무 큽니다."}, 413)
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
@@ -48,6 +53,21 @@ def create_app(path=DEFAULT_DB):
         if any(e["type"] == "json_invalid" for e in exc.errors()):
             return JSONResponse({"error": "JSON 오류"}, 400)
         return JSONResponse({"error": "입력값을 확인하세요."}, 422)
+
+    @app.get("/api/speech")
+    def speech_status():
+        return {"ready": speech.ready()}
+
+    @app.post("/api/speech")
+    async def recognize(request: Request, language: Literal["ko", "en"] = "ko"):
+        data = bytearray()
+        async for chunk in request.stream():
+            if len(data) + len(chunk) > 1024 * 1024:
+                raise HTTPException(413, "녹음 용량 초과")
+            data.extend(chunk)
+        if not data.startswith(b"\x1a\x45\xdf\xa3"):
+            raise HTTPException(422, "WebM 녹음이 필요합니다.")
+        return await run_in_threadpool(speech.transcribe, bytes(data), language)
 
     app.include_router(router, prefix="/api")
     app.include_router(router, include_in_schema=False)

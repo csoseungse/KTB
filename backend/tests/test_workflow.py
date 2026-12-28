@@ -1,5 +1,6 @@
 import sqlite3
 import unittest
+from unittest.mock import patch
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -27,6 +28,27 @@ class Workflow(unittest.TestCase):
         self.assertEqual(c.get("/", headers={"Origin":"https://other.example"}).status_code, 403)
         self.assertEqual(c.post("/requests", json={}).status_code, 422)
         self.assertEqual(c.get("/requests/999").status_code, 404)
+
+    def test_speech(self):
+        c = self.client
+        path = "/api/speech"
+        headers = {"Content-Type": "audio/webm"}
+        audio = b"\x1a\x45\xdf\xa3"
+        self.assertEqual(c.get("/speech.js").status_code, 200)
+        self.assertEqual(c.post(path, json={}).status_code, 415)
+        self.assertEqual(c.post(path, headers=headers, content=b"bad").status_code, 422)
+        self.assertEqual(c.post(path, headers=headers, content=audio + bytes(1048576)).status_code, 413)
+        with patch("backend.services.speech.ready", return_value=False):
+            self.assertFalse(c.get(path).json()["ready"])
+            self.assertEqual(c.post(path, headers=headers, content=audio).status_code, 503)
+        with patch("backend.services.speech.transcribe", return_value={"text":"포장재"}) as stt:
+            self.assertEqual(c.post(path, headers=headers, content=audio).json()["text"], "포장재")
+            stt.assert_called_once_with(audio, "ko")
+            stt.return_value = {"text": "Packaging"}
+            response = c.post(path+"?language=en", headers=headers, content=audio)
+            self.assertEqual(response.json()["text"], "Packaging")
+            stt.assert_called_with(audio, "en")
+            self.assertEqual(c.post(path+"?language=xx", headers=headers, content=audio).status_code, 422)
 
     def test_registration(self):
         c = self.client

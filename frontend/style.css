@@ -6,4 +6,9 @@ div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1f
 form{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
 input,button,select{font:inherit;padding:10px;border:1px solid #c8d3df;border-radius:8px;max-width:100%;background:white}
 input{flex:1 1 175px;min-width:0}button{cursor:pointer;background:#007568;color:white;border:none;padding-inline:18px}
+.dictation{flex:1 1 215px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;min-width:0}
+.dictation small{grid-column:1/-1;font-size:13px}
+.dictation small:empty{display:none}
+.dictation button{padding:8px;color:#075f56;background:#e0f3ef}
+.dictation button[aria-pressed=true]{background:#982e32;color:white}
 button:hover{background:#04564f}summary,a,strong{cursor:pointer;color:#006d64}strong{cursor:default}details{margin:14px 0}small{color:#526880}article h2{margin:5px 0 14px}[role=status]{color:#a33825}

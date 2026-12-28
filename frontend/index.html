@@ -3,6 +3,12 @@
 <title>KTB · 거래처 조사</title><link rel="stylesheet" href="/style.css">
 <header><b>KTB</b>　Korea Trade Bridge</header>
 <main><h1>거래처 조사</h1>
+<label>음성 입력 언어
+  <select id="speech-language">
+    <option value="ko-KR">한국어</option>
+    <option value="en-US">English (US)</option>
+  </select>
+</label>
 <details open id="new"><summary>새 의뢰 등록</summary>
 <form data-path="/requests"><input name="product" placeholder="품목" required><input name="country" placeholder="대상국" required><input name="criteria" placeholder="선정 기준" required><button>의뢰 등록</button></form></details>
 <p role="status"></p><section id="workspace"></section></main>
