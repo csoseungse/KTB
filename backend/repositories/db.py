@@ -12,6 +12,11 @@ def initialize(path):
     path.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(path)) as db:
         version = db.execute("PRAGMA user_version").fetchone()[0]
+        if path == DEFAULT_DB and 0 < version < 4:
+            backup = path.with_name("before-accounts.sqlite3" if version<3 else "before-operations.sqlite3")
+            if not backup.exists():
+                with closing(sqlite3.connect(backup)) as target:
+                    db.backup(target)
         for sql in sorted((ROOT / "db/migrations").glob("[0-9]*_*.sql")):
             if int(sql.name.split("_")[0]) <= version:
                 continue

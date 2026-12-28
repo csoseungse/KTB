@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KTB</title><link rel="stylesheet" href="/style.css">
+<header><a href="/"><b>KTB</b>　Korea Trade Bridge</a></header>
+<main class="account"><article>
+<h1></h1><p id="help"></p>
+<form method="post" action="/api/auth/login">
+<label><span></span><input name="username" autocomplete="username" minlength="3" maxlength="64" pattern="[A-Za-z0-9_.@\-]+" required></label>
+<label><span></span><input type="password" name="password" minlength="12" maxlength="128" autocomplete="current-password" required></label>
+<button></button></form>
+<p role="status"></p><button type="button" id="switch"></button>
+</article></main>
+<script type="module" src="/login.js"></script></html>

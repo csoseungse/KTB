@@ -1,10 +1,34 @@
 const root=document.querySelector('#workspace'),status=document.querySelector('[role=status]')
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
-import {setupLanguage,t,errorText} from './locale.js'
+import {setupLanguage,t,errorText,lang} from './locale.js'
 import {label,localizeForm} from './localize-form.js'
+import {authenticated,session} from './session.js'
+const account=await session()
+const mail=(await request('/mail-available')).enabled
+const admin=account.role==='admin'
+const ops=document.querySelector('#ops')
+async function monitor(){
+  if(!admin)return
+  ops.hidden=false
+  ops.querySelector('summary').textContent=t('운영 상태','Operations')
+  const output=ops.querySelector('p')
+  try{
+    const data=await request('/operations')
+    const state=v=>v?t('설정됨','Configured'):t('미설정','Not configured')
+    const names={worker:t('작업 확인','Worker'),backup:t('백업','Backup'),mail:t('메일','Mail'),ai:'AI'}
+    const results={ok:t('정상','OK'),error:t('오류','Error'),no_matches:t('후보 없음','No matches')}
+    const events=Object.entries(data.events).map(([k,v])=>names[k]+' · '+results[v.result]+' · '+v.updated_at+' UTC')
+    if(!data.events.worker || Date.parse(data.server_time.replace(' ','T')+'Z')-Date.parse(data.events.worker.updated_at.replace(' ','T')+'Z')>180000)
+      events.push(t('백그라운드 작업 상태를 확인하세요.','Check the background worker.'))
+    output.textContent=['AI · '+state(data.ai_configured),'SMTP · '+state(data.mail_enabled),
+      t('발송 대기 ','Queued ')+data.pending+' / '+t('실패 ','failed ')+data.failed,...events].join('\n')
+  }catch{output.textContent=t('상태 조회 실패','Status unavailable')}
+}
+if(admin)setInterval(monitor,60000)
+document.querySelector('main').hidden=false
 const party=p=>label(p==='client'?'의뢰인':'후보사')
 async function request(path,body,method='POST'){
-  const response=await fetch('/api'+path,body?{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+  const response=await authenticated('/api'+path,body?{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
   const data=await response.json()
   if(!response.ok)throw Error(data.error)
   return data
@@ -14,11 +38,17 @@ function card(c){
   const intro=c.introduction
   return `<article><small>${esc(c.domain)}</small><h2>${esc(c.name)}</h2>
   <strong>${esc(label(c.verdict||'미평가'))}</strong> ${esc(c.reason||'')}
+  ${c.analysis?`<section class="analysis">
+  <strong>AI · ${c.analysis.priority?t('우선 검토','Shortlist for review'):t('추가 확인','Further checks needed')}</strong>
+  <p>${esc(c.analysis.fit)}</p><p>${t('주의점','Risk')} · ${esc(c.analysis.risk)}</p>
+  <p>${t('후속 질문','Follow-up')} · ${esc(c.analysis.question)}</p>
+  <small>${c.reviewed_at?t('관리자 검토 완료','Reviewed by administrator'):t('검토 전 · 인용 도메인만 대조됨','Pending review · citation domains matched only')}</small></section>`:''}
   <h3>조사 근거</h3>
   ${c.evidence.map(e=>`<p><a href="${esc(e.url)}" target="_blank" rel="noreferrer">${e.checked_at} ↗</a> ${esc(e.finding)}</p>`).join('')||t('미확인','No sources yet')}
   <details><summary>근거 추가</summary><form data-path="${path}/evidence">
   <input type="url" name="url" placeholder="출처 URL" required><input type="date" name="checked_at" aria-label="확인일" required><input name="finding" placeholder="확인 내용" required><button>근거 저장</button></form></details>
   <details><summary>평가 작성</summary><form data-path="${path}/assessment" data-method="PUT">
+  ${c.analysis?`<label><input type="checkbox" name="verified" value="true" required> ${t('출처와 기업 정보를 직접 확인했습니다.','I checked the sources and company details.')}</label>`:''}
   <select name="verdict" aria-label="평가">${['보류','추천','제외'].map(v=>`<option value="${v}" ${v===c.verdict?'selected':''}>${v}</option>`).join('')}</select>
   <input name="reason" placeholder="판단 사유" value="${esc(c.reason||'')}" required><button>평가 저장</button></form></details>
   <h3>연락처 소개</h3><strong>${intro.allowed?t('소개 가능','Introduction approved'):t('차단 · ','Waiting for consent from ')+intro.missing.map(party).join(', ')+t(' 동의 필요','')}</strong>
@@ -45,6 +75,8 @@ const voice=document.querySelector('#speech-language')
 let manualVoice=false
 voice.onchange=()=>{manualVoice=true}
 setupLanguage(()=>{
+monitor()
+document.querySelector('#logout').textContent=account.username+' · '+t('로그아웃','Sign out')
 document.querySelectorAll('input,select').forEach(field=>field.setCustomValidity(''))
 services=localizedServices()
 service=services.find(s=>s.id===new URLSearchParams(location.search).get('service'))
@@ -57,7 +89,9 @@ if(service){
   document.querySelector('#back').href='/#'+service.id
   document.querySelector('#back').textContent='← '+service.goal
   document.querySelector('#guide').textContent=service.example
-  panel.querySelectorAll('input').forEach((input,i)=>input.placeholder=service.fields[i])
+  panel.querySelectorAll('input').forEach((input,i)=>input.placeholder=service.fields[i]||t('완료 알림 신청 이메일 (선택)','Email for report notification (optional)'))
+  const email=panel.querySelector('[name=notify_email]')
+  email.hidden=email.disabled=!mail
   panel.querySelectorAll('.dictation small').forEach(el=>el.textContent='')
 }else{
   document.querySelector('#title').textContent=t('의뢰 관리','My requests')
@@ -88,16 +122,57 @@ async function render(id){
   finally{root.inert=false}
 }
 function draw(list,current,rows,path,preserve=false){
-    const values=Array.from(root.querySelectorAll('input,select'),el=>el.value)
+    const stages={received:t('접수','Received'),researching:t('조사 중','In progress'),ready:t('조사 완료 · 고객 공개','Completed · Shared')}
+    const stage=stages[current.stage]
+    const values=Array.from(root.querySelectorAll('input,select'),el=>el.type==='checkbox'?el.checked:el.value)
     const opened=Array.from(root.querySelectorAll('details'),el=>el.open)
     root.innerHTML=`<label>${t('의뢰 선택','Select a request')}　<select id="pick">${list.map(r=>`<option value="${r.id}" ${current.id===r.id?'selected':''}>#${r.id} · ${esc(r.product)} / ${esc(r.country)}</option>`).join('')}</select></label>
     <p>${services.find(s=>s.id===current.service)?.title||t('기존 의뢰','Legacy request')} · ${t('선정 기준','Criteria')}　${esc(current.criteria)}</p>
+    <p>${esc(current.product)} / ${esc(current.country)} · ${stage} ${admin?' · '+esc(current.customer||t('기존 의뢰','Legacy request')):''}</p>
+    <form data-path="${path}/stage" data-method="PUT"><select name="stage" aria-label="${t('진행 상태','Progress')}">${Object.entries(stages).map(([value,title])=>`<option value="${value}" ${current.stage===value?'selected':''}>${title}</option>`).join('')}</select><button>${t('상태 저장','Save status')}</button></form>
     <form data-path="${path}/candidates"><input name="name" placeholder="후보 회사명" required><input name="domain" placeholder="회사 도메인" required><button>후보 추가</button></form>
     <h2>${t('후보 비교','Compare candidates')} · ${rows.length}</h2><div>${rows.map(card).join('')||t('비교할 후보를 추가하세요.','Add a candidate to start comparing.')}</div>`
+    if(current.stage==='ready'){
+      const link=document.createElement('a')
+      link.href='/api'+path+'/report?language='+lang
+      link.textContent=t('조사 보고서 열기 ↗','Open research report ↗')
+      link.target='_blank'
+      link.rel='noopener'
+      link.className='report-link'
+      root.querySelector('h2').before(link)
+      root.querySelectorAll('form[data-path$="/candidates"],form[data-path$="/assessment"],form[data-path$="/evidence"]').forEach(f=>(f.closest('details')||f).remove())
+    }else if(admin){
+      const search=document.createElement('button')
+      search.type='button'
+      search.textContent=t('AI 거래처 발굴','Find partners with AI')
+      search.onclick=async()=>{
+        if(!confirm(t('품목·국가·선정 기준을 OpenAI 웹 검색에 전송합니다. 개인정보나 기밀이 없는지 확인하세요. API 요금이 발생할 수 있습니다.','Send product, country and criteria to OpenAI web search? Remove confidential or personal details first. API charges may apply.')))return
+        search.disabled=true
+        status.textContent=t('출처를 조사하고 있습니다…','Researching sources…')
+        try{
+          const result=await request(path+'/discover',{language:lang,confirmed:true})
+          await render(current.id)
+          status.textContent=t('신규 후보 ','New candidates ')+result.added+t(' · 중복 ',' · Duplicates ')+result.duplicates
+        }catch(e){status.textContent=errorText(e.message)}
+        finally{search.disabled=false;monitor()}
+      }
+      root.querySelector('form[data-path$="/stage"]').after(search)
+    }
+    if(!admin){
+      root.querySelectorAll('details,form').forEach(el=>el.remove())
+      if(!rows.length)root.querySelector('div').textContent=t('공개된 조사 결과가 없습니다.','No published results yet.')
+    }
+    if(rows.length){
+      const print=document.createElement('button')
+      print.type='button'
+      print.textContent=t('비교표 인쇄 / PDF 저장','Print / Save as PDF')
+      print.onclick=()=>window.print()
+      root.querySelector('h2').before(print)
+    }
     localizeForm(root)
     attachSpeech(root)
     if(preserve){
-      root.querySelectorAll('input,select').forEach((el,i)=>el.value=values[i])
+      root.querySelectorAll('input,select').forEach((el,i)=>{el[el.type==='checkbox'?'checked':'value']=values[i]})
       root.querySelectorAll('details').forEach((el,i)=>el.open=opened[i])
     }
     root.querySelector('#pick').onchange=e=>render(e.target.value)

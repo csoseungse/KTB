@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 
 from fastapi.testclient import TestClient
 from backend.main import create_app
+from backend.auth import Credentials, add_user, _attempts
 from backend.repositories.db import ROOT, initialize
 
 
@@ -18,7 +19,59 @@ class Workflow(unittest.TestCase):
         initialize(self.path)
         with closing(sqlite3.connect(self.path)) as db:
             db.executescript((ROOT / "db/seeds/sample.sql").read_text(encoding="utf-8-sig"))
+            self.admin = dict(username="operator", password="temporary-test-only")
+            with db:
+                add_user(db, Credentials(**self.admin), "admin")
+        _attempts.clear()
         self.client = self.enterContext(TestClient(create_app(self.path), base_url="http://127.0.0.1:8000"))
+        self.assertEqual(self.client.post("/api/auth/login",json=self.admin).status_code,200)
+
+    def test_accounts(self):
+        with TestClient(create_app(self.path),base_url="http://127.0.0.1:8000") as c:
+            for path in ["/requests","/api/requests","/api/requests/1/comparison","/api/speech"]:
+                self.assertEqual(c.get(path).status_code,401)
+            data=dict(username="Alice",password="local-test-password")
+            self.assertEqual(c.post("/api/auth/register",json=dict(**data,role="admin")).status_code,422)
+            self.assertEqual(c.post("/api/auth/register",json=data).status_code,201)
+            self.assertEqual(c.get("/api/auth/me").json()["role"],"customer")
+            self.assertEqual(c.get("/requests").json(),[])
+            self.assertEqual(c.get("/api/requests/1").status_code,404)
+            token=c.cookies["ktb_session"]
+            c.post("/api/auth/logout",json={})
+            self.assertEqual(c.get("/api/requests",headers={"cookie":"ktb_session="+token}).status_code,401)
+            self.assertEqual(c.post("/api/auth/login",json={**data,"password":"incorrect-password"}).status_code,401)
+            self.assertEqual(c.post("/api/auth/login",json=data).status_code,200)
+            with closing(sqlite3.connect(self.path)) as db:
+                db.execute("UPDATE sessions SET expires=0")
+                db.commit()
+            self.assertEqual(c.get("/api/requests").status_code,401)
+
+    def test_isolation(self):
+        url="http://127.0.0.1:8000"
+        a=self.enterContext(TestClient(create_app(self.path),base_url=url))
+        b=self.enterContext(TestClient(create_app(self.path),base_url=url))
+        for client,name in [(a,"alice"),(b,"bob")]:
+            client.post("/api/auth/register",json=dict(username=name,password="temporary-test-only"))
+        body=dict(product="milk",country="KR",criteria="test",owner_id=1)
+        key=a.post("/api/requests",json=body).json()["id"]
+        path=f"/api/requests/{key}"
+        self.assertEqual(a.get(path).json()["owner_id"],a.get("/api/auth/me").json()["id"])
+        self.assertEqual(b.get("/requests").json(),[])
+        self.assertEqual(b.get(path).status_code,404)
+        company=dict(name="Test",domain="test.example")
+        cid=self.client.post(path+"/candidates",json=company).json()["id"]
+        self.assertEqual(a.get(path+"/comparison").json(),[])
+        for client,denied in [(a,403),(b,404)]:
+            self.assertEqual(client.put(path+"/stage",json={"stage":"ready"}).status_code,denied)
+            self.assertEqual(client.post(path+"/candidates",json=company).status_code,denied)
+            sub=f"/candidates/{cid}/"
+            self.assertEqual(client.post(sub+"consents",json=dict(party="candidate",scope="contact",status="approved")).status_code,denied)
+            self.assertEqual(client.put(sub+"assessment",json=dict(verdict="추천",reason="test")).status_code,denied)
+            self.assertEqual(client.post(sub+"evidence",json=dict(url="https://test.example",checked_at="2026-01-01",finding="ok")).status_code,denied)
+            self.assertEqual(client.get(sub+"introduction-status").status_code,denied)
+        self.assertEqual(self.client.put(path+"/stage",json={"stage":"ready"}).status_code,200)
+        self.assertEqual(len(a.get(path+"/comparison").json()),1)
+        self.assertEqual(b.get(path+"/comparison").status_code,404)
 
     def test_access(self):
         c = self.client
@@ -68,6 +121,7 @@ class Workflow(unittest.TestCase):
             self.assertEqual(c.post(path+"/candidates", json=dict(name="A",domain=domain)).status_code, code)
         self.assertEqual(len(c.get(path+"/comparison").json()), 1)
         with TestClient(create_app(self.path), base_url="http://127.0.0.1:8000") as restarted:
+            restarted.post("/api/auth/login",json=self.admin)
             self.assertEqual(restarted.get(path).json()["product"], "tea")
 
     def test_evaluation(self):

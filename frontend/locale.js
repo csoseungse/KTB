@@ -29,6 +29,16 @@ export function setupLanguage(update){
 }
 
 const errors={
+  '메일 알림이 비활성 상태입니다.':'Email notifications are disabled.',
+  'AI 설정을 확인하세요.':'Check your AI configuration.',
+  '이미 조사 중입니다.':'Research is already running.',
+  'AI 검색 실패. 모델과 연결을 확인하세요.':'AI search failed. Check your model and network.',
+  '수정 전 조사 중으로 변경하세요.':'Switch to In progress before editing.',
+  'AI 후보의 출처를 확인하고 평가를 저장하세요.':'Verify sources and save an assessment for each AI candidate.',
+  '아이디 또는 비밀번호를 확인하세요.':'Check your ID and password.',
+  '사용할 수 없는 아이디입니다.':'This ID is unavailable.',
+  '잠시 후 다시 시도하세요.':'Please try again in a minute.',
+  '로그인이 필요합니다.':'Please sign in.',
   '이미 등록된 도메인입니다.':'This domain is already registered for this request.',
   '대상이 없습니다.':'Record not found.',
   '접근 제한':'Access denied.',

@@ -1,4 +1,5 @@
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 from typing import Literal
 
 from dotenv import load_dotenv
@@ -9,7 +10,8 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
 from .api import router
-from .services import speech
+from .auth import router as auth_router, User
+from .services import speech, operations
 from fastapi.concurrency import run_in_threadpool
 from .repositories.db import DEFAULT_DB, ROOT, initialize
 
@@ -19,7 +21,14 @@ load_dotenv(ROOT / ".env", encoding="utf-8-sig")
 @asynccontextmanager
 async def lifespan(app):
     initialize(app.state.db_path)
-    yield
+    worker = asyncio.create_task(operations.loop(app.state.db_path)) if app.state.db_path == DEFAULT_DB else None
+    try:
+        yield
+    finally:
+        if worker:
+            worker.cancel()
+            with suppress(asyncio.CancelledError):
+                await worker
 
 
 def create_app(path=DEFAULT_DB):
@@ -55,11 +64,11 @@ def create_app(path=DEFAULT_DB):
         return JSONResponse({"error": "입력값을 확인하세요."}, 422)
 
     @app.get("/api/speech")
-    def speech_status():
+    def speech_status(user: User):
         return {"ready": speech.ready()}
 
     @app.post("/api/speech")
-    async def recognize(request: Request, language: Literal["ko", "en"] = "ko"):
+    async def recognize(request: Request, user: User, language: Literal["ko", "en"] = "ko"):
         data = bytearray()
         async for chunk in request.stream():
             if len(data) + len(chunk) > 1024 * 1024:
@@ -69,6 +78,7 @@ def create_app(path=DEFAULT_DB):
             raise HTTPException(422, "WebM 녹음이 필요합니다.")
         return await run_in_threadpool(speech.transcribe, bytes(data), language)
 
+    app.include_router(auth_router)
     app.include_router(router, prefix="/api")
     app.include_router(router, include_in_schema=False)
     app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True))

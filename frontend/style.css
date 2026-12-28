@@ -30,6 +30,22 @@ header b{font-size:20px}
 #services a:hover,#services a:focus-visible{background:#075d3c;box-shadow:0 4px 10px #075b3638}
 #services a:focus-visible{outline:3px solid #154b38;outline-offset:3px}
 #services a:active{box-shadow:inset 0 2px 5px #00321c55}
+.account{max-width:600px}
+.analysis,#ops{background:#e8f5ef;border-radius:12px;padding:14px;margin:12px 0}
+#ops p{white-space:pre-line}
+#workspace a{overflow-wrap:anywhere;margin-right:12px}
+article section{overflow-wrap:anywhere}
+.report-link{display:inline-block;margin-block:12px;font-weight:600}
+@media print{.report-link{display:none}}
+.account form,.account label{display:grid;gap:8px;width:100%}
+.account #switch{background:white;color:#076643;border:1px solid #076643}
+#logout{float:right;font-size:14px}
+@media print{
+  header,main>a,main>label,details,button,form,#workspace>label,[role=status]{display:none!important}
+  #workspace div{display:block}
+  article{break-inside:avoid;margin-bottom:12px}
+  article a[href]::after{content:" (" attr(href) ")"}
+}
 @media(max-width:960px){#services{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){#services{grid-template-columns:1fr;grid-auto-rows:48px;gap:8px}}
 #detail article{padding:clamp(20px,4vw,44px)}

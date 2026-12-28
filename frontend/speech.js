@@ -1,4 +1,5 @@
 import {t,errorText} from './locale.js'
+import {authenticated} from './session.js'
 const selector = ['product','country','criteria','name','finding','reason']
   .map(name => 'input[name="'+name+'"]').join(',')
 const Engine = window.SpeechRecognition || window.webkitSpeechRecognition
@@ -106,7 +107,7 @@ function native(job){
 }
 
 async function whisper(job){
-  const status=await fetch('/api/speech')
+  const status=await authenticated('/api/speech')
   if(!(await status.json()).ready)throw Error(t('선택한 언어의 기기 내 인식 미지원 · START.md에서 로컬 모델 설치 방법을 확인하세요.','On-device recognition is unavailable for this language. See START.md to install the local model.'))
   if(!window.MediaRecorder?.isTypeSupported('audio/webm'))throw Error(t('WebM 녹음을 지원하는 브라우저가 필요합니다.','Use a browser that supports WebM recording.'))
   if(job.cancelled)return ''
@@ -128,7 +129,7 @@ async function whisper(job){
     stream.getTracks().forEach(track=>track.stop())
   }
   if(job.cancelled)return ''
-  const response=await fetch('/api/speech?language='+job.locale.split('-')[0],{method:'POST',body:blob})
+  const response=await authenticated('/api/speech?language='+job.locale.split('-')[0],{method:'POST',body:blob})
   const data=await response.json()
   if(!response.ok)throw Error(errorText(data.error))
   return data.text

@@ -2,15 +2,16 @@
 <html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>KTB · 거래처 조사</title><link rel="stylesheet" href="/style.css">
 <header><a href="/"><b>KTB</b>　Korea Trade Bridge</a><a href="/">서비스 선택</a></header>
-<main><a id="back" href="/">← 처음으로</a><h1 id="title">의뢰 관리</h1>
+<main hidden><button id="logout" type="button"></button><a id="back" href="/">← 처음으로</a><h1 id="title">의뢰 관리</h1>
 <label><span id="voice-label">음성 입력 언어</span>
   <select id="speech-language">
     <option value="ko-KR">한국어</option>
     <option value="en-US">English (US)</option>
   </select>
 </label>
+<details id="ops" hidden><summary></summary><p></p></details>
 <details open id="new"><summary>새 의뢰 등록</summary>
 <p id="guide"></p>
-<form data-path="/requests"><input name="product" placeholder="품목" required><input name="country" placeholder="대상국" required><input name="criteria" placeholder="선정 기준" required><button>의뢰 등록</button></form></details>
+<form data-path="/requests"><input name="product" placeholder="품목" required><input name="country" placeholder="대상국" required><input name="criteria" placeholder="선정 기준" required><input type="email" name="notify_email" maxlength="254"><button>의뢰 등록</button></form></details>
 <p role="status"></p><section id="workspace"></section></main>
 <script type="module" src="/app.js"></script></html>
